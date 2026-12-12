@@ -60,7 +60,7 @@ corepack pnpm@10.15.1 --filter @ss/server exec wrangler secret put MCP_PATH_TOKE
 corepack pnpm@10.15.1 --filter @ss/server exec wrangler d1 migrations apply ss-reading-nest-db --remote
 ```
 
-当前 migration 会建立 `app_state` 表。真实数据由 Repository 以结构化 JSON 管理。
+迁移会建立 `app_state`、`source_objects` 和 `source_object_chunks` 表。书架元数据由 Repository 管理，正文以 512 KiB 分块保存在 D1。
 
 ## 6. 部署
 
@@ -115,7 +115,7 @@ https://<your-worker>.<your-subdomain>.workers.dev/mcp/<your-token>/ios-v4
 | iPhone ChatGPT | | | | | |
 | iPad ChatGPT | | | | | |
 
-灰色块表示宿主没有完成组件挂载。此时先检查工具 descriptor、resource URI 和 `resources/read`，不要先修改 D1/R2 数据。
+灰色块表示宿主没有完成组件挂载。此时先检查工具 descriptor、resource URI 和 `resources/read`，不要先修改 D1 数据。
 
 ## 10. 更新与回退
 
