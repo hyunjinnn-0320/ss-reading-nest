@@ -29,7 +29,7 @@ describe("CloudSourceService", () => {
       paragraphCount: 1,
       cloudSync: {
         enabled: true,
-        provider: "r2",
+        provider: "d1",
         objectKey: `private/sources/${result.sourceManifest.sourceId}/source.txt`,
         manifestObjectKey: `private/sources/${result.sourceManifest.sourceId}/manifest.json`,
         uploadedAt: NOW,
