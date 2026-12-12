@@ -20,7 +20,6 @@ type ObjectMetadata = {
   chunk_count: number;
   custom_metadata: string | null;
 };
-type ObjectChunk = { chunk_index: number; data: string };
 
 // Base64 keeps binary source text portable across D1's SQLite bindings.
 // 48 KiB chunks remain comfortably below per-row/query limits.
