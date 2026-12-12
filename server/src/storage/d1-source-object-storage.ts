@@ -8,7 +8,6 @@ type D1Result = { success: boolean; meta: { changes?: number } };
 type D1Statement = {
   bind(...values: unknown[]): D1Statement;
   first<T>(): Promise<T | null>;
-  all<T>(): Promise<{ results: T[] }>;
   run(): Promise<D1Result>;
 };
 export interface D1ObjectDatabase {
@@ -25,7 +24,7 @@ type ObjectChunk = { chunk_index: number; data: string };
 
 // Base64 keeps binary source text portable across D1's SQLite bindings.
 // 48 KiB chunks remain comfortably below per-row/query limits.
-const CHUNK_BYTES = 48 * 1024;
+const CHUNK_BYTES = 512 * 1024;
 
 export class D1SourceObjectStorage implements SourceObjectStorage {
   constructor(private readonly database: D1ObjectDatabase) {}
@@ -46,12 +45,6 @@ export class D1SourceObjectStorage implements SourceObjectStorage {
     await this.database.prepare("DELETE FROM source_object_chunks WHERE object_key = ?").bind(input.key).run();
     await this.database.prepare("DELETE FROM source_objects WHERE object_key = ?").bind(input.key).run();
     try {
-      for (let index = 0; index < chunks.length; index += 1) {
-        await this.database
-          .prepare("INSERT INTO source_object_chunks (object_key, chunk_index, data) VALUES (?, ?, ?)")
-          .bind(input.key, index, chunks[index])
-          .run();
-      }
       await this.database
         .prepare("INSERT INTO source_objects (object_key, content_type, size_bytes, chunk_count, custom_metadata) VALUES (?, ?, ?, ?, ?)")
         .bind(
@@ -62,6 +55,12 @@ export class D1SourceObjectStorage implements SourceObjectStorage {
           input.metadata ? JSON.stringify(input.metadata) : null
         )
         .run();
+      for (let index = 0; index < chunks.length; index += 1) {
+        await this.database
+          .prepare("INSERT INTO source_object_chunks (object_key, chunk_index, data) VALUES (?, ?, ?)")
+          .bind(input.key, index, chunks[index])
+          .run();
+      }
     } catch (error) {
       await this.database.prepare("DELETE FROM source_object_chunks WHERE object_key = ?").bind(input.key).run();
       await this.database.prepare("DELETE FROM source_objects WHERE object_key = ?").bind(input.key).run();
@@ -77,18 +76,14 @@ export class D1SourceObjectStorage implements SourceObjectStorage {
   }> {
     const metadata = await this.readMetadata(key);
     if (!metadata) throw new SourceObjectNotFoundError(key);
-    const rows = await this.database
-      .prepare("SELECT chunk_index, data FROM source_object_chunks WHERE object_key = ? ORDER BY chunk_index")
-      .bind(key)
-      .all<ObjectChunk>();
-    if (rows.results.length !== metadata.chunk_count) {
-      throw new Error("Stored source object is incomplete.");
-    }
     const output = new Uint8Array(metadata.size_bytes);
     let offset = 0;
-    for (let index = 0; index < rows.results.length; index += 1) {
-      const row = rows.results[index];
-      if (row.chunk_index !== index) throw new Error("Stored source object chunks are out of order.");
+    for (let index = 0; index < metadata.chunk_count; index += 1) {
+      const row = await this.database
+        .prepare("SELECT data FROM source_object_chunks WHERE object_key = ? AND chunk_index = ?")
+        .bind(key, index)
+        .first<{ data: string }>();
+      if (!row) throw new Error("Stored source object is incomplete.");
       const chunk = decodeBase64(row.data);
       output.set(chunk, offset);
       offset += chunk.byteLength;
