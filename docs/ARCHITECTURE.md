@@ -46,13 +46,13 @@ Vite 将 React、CSS 和运行时打包成单个 HTML。MCP 工具 descriptor �
 
 D1 使用一个 `app_state` 文档保存结构化数据库，包括 session、位置、偏好、划线想法、反应、书签和阅读记录。Repository 层负责读写与迁移，Service 层负责业务约束。
 
-### 私有 R2
+### D1 私有正文对象
 
-R2 保存完整正文和 source manifest。上传时计算 SHA-256、记录分段版本和数量；恢复时重新校验，避免正文与 metadata 错配。
+D1 保存完整正文和 source manifest。正文按 512 KiB 分块写入 `source_object_chunks`，对象索引与内容类型保存在 `source_objects`。上传时计算 SHA-256、记录分段版本和数量；恢复时重新校验，避免正文与 metadata 错配。
 
 ### IndexedDB
 
-IndexedDB 保存当前设备的正文和分段结果。它用于快速打开，不是唯一真相来源。缓存缺失时，UI 根据 source manifest 从 R2 恢复并重建缓存。
+IndexedDB 保存当前设备的正文和分段结果。它用于快速打开，不是唯一真相来源。缓存缺失时，UI 根据 source manifest 从 D1 恢复并重建缓存。
 
 ## 4. 打开小书房的完整链路
 
@@ -94,7 +94,7 @@ sequenceDiagram
 2. TXT/Markdown 标准化换行；EPUB 提取章节正文。
 3. 共享分段器生成阅读单元。
 4. Worker 创建 session。
-5. 正文与 manifest 写入私人 R2。
+5. 正文与 manifest 写入 D1 私有对象表。
 6. 元数据和阅读状态写入 D1。
 7. 当前设备写入 IndexedDB。
 8. 以 `sessionId` 为单位刷新整个书架集合。
@@ -107,7 +107,7 @@ sequenceDiagram
 
 1. UI 发送简短、自然的共读请求。
 2. 模型调用 `read_shared_page_context`。
-3. 工具从 R2 取当前页，从 D1 取该页保存的想法。
+3. 工具从 D1 取当前页，从 D1 取该页保存的想法。
 4. 工具返回结构化上下文和“不复述全文”的响应策略。
 5. 模型围绕用户想法回复。
 
@@ -126,13 +126,13 @@ sequenceDiagram
 
 ## 8. 隐私边界
 
-`SourceManifest` 在服务端内部包含 R2 `objectKey` 与 `manifestObjectKey`。`sanitizeBookshelfBundle()` 会在书架离开内部边界前移除它们。
+`SourceManifest` 在服务端内部包含 D1 对象 `objectKey` 与 `manifestObjectKey`。`sanitizeBookshelfBundle()` 会在书架离开内部边界前移除它们。
 
-正文只通过私有 R2 和受控 source route 流动。公开仓库、日志、模型摘要和普通书架响应都不应该包含完整正文。
+正文只通过私有 D1 对象表和受控 source route 流动。公开仓库、日志、模型摘要和普通书架响应都不应该包含完整正文。
 
 ## 9. 为什么不做成公共托管服务
 
-当前设计有一个 D1、一个 R2 bucket 和一个随机路径 token，没有账户模型。它适合个人部署；直接让陌生人共用会缺少：
+当前设计有一个 D1 数据库和一个随机路径 token，没有账户模型。它适合个人部署；直接让陌生人共用会缺少：
 
 - 用户认证与授权
 - 每用户数据隔离
