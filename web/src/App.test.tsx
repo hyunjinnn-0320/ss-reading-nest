@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { NovelLocalCache, SessionBundle, SourceManifest } from "@ss/shared";
-import { App } from "./App.js";
+import { App, resetCloudRestoreMemoryForTests } from "./App.js";
 import { createNovelSourceManifest } from "./features/source-identity/source-manifest.js";
 import { IndexedDbReadingCache } from "./storage/indexeddb-cache.js";
 
@@ -1814,6 +1814,8 @@ describe("App", () => {
 
     await deviceCache.remove("ipad-cloud-session");
     secondRender.unmount();
+    // A full page reload clears module-level memory as well as IndexedDB.
+    resetCloudRestoreMemoryForTests();
     const thirdRender = render(<App />);
     await openBookProfile("iPad 云端书");
     expect(await screen.findByText("可以继续阅读")).toBeInTheDocument();
