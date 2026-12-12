@@ -55,7 +55,7 @@ jobs:
           python - <<'PY'
           import json
           import os
-          import urllib.parse
+          import urllib.error
           import urllib.request
 
           account_id = os.environ["CLOUDFLARE_ACCOUNT_ID"]
@@ -73,15 +73,20 @@ jobs:
                       "Content-Type": "application/json",
                   },
               )
-              with urllib.request.urlopen(request, timeout=30) as response:
-                  payload = json.load(response)
+              try:
+                  with urllib.request.urlopen(request, timeout=30) as response:
+                      payload = json.load(response)
+              except urllib.error.HTTPError as error:
+                  detail = error.read().decode("utf-8", errors="replace")
+                  raise RuntimeError(
+                      f"Cloudflare API {method} {path} returned HTTP {error.code}: {detail}"
+                  ) from error
               if not payload.get("success"):
                   raise RuntimeError(json.dumps(payload.get("errors", payload), ensure_ascii=False))
               return payload.get("result")
 
           database_name = "ss-reading-nest-db"
-          query = urllib.parse.urlencode({"name": database_name, "per_page": 1000})
-          databases = api("GET", "/d1/database?" + query) or []
+          databases = api("GET", "/d1/database?per_page=1000") or []
           database = next((item for item in databases if item.get("name") == database_name), None)
           if database is None:
               database = api("POST", "/d1/database", {"name": database_name})
@@ -94,15 +99,16 @@ jobs:
               raise RuntimeError("Cloudflare did not return a D1 database UUID")
 
           bucket_name = "ss-reading-nest-sources"
-          bucket_query = urllib.parse.urlencode({"name_contains": bucket_name, "per_page": 1000})
-          bucket_result = api("GET", "/r2/buckets?" + bucket_query) or {}
-          buckets = bucket_result.get("buckets", [])
-          bucket = next((item for item in buckets if item.get("name") == bucket_name), None)
-          if bucket is None:
+          try:
               api("POST", "/r2/buckets", {"name": bucket_name})
               print(f"Created private R2 bucket: {bucket_name}")
-          else:
-              print(f"Using existing R2 bucket: {bucket_name}")
+          except RuntimeError as error:
+              message = str(error).lower()
+              if "http 409" in message or "already exists" in message or "already in use" in message:
+                  print(f"Using existing R2 bucket: {bucket_name}")
+              else:
+                  raise
+
 
           with open(os.environ["GITHUB_OUTPUT"], "a") as output:
               output.write(f"database_id={database_id}\n")
