@@ -162,7 +162,7 @@ describe("source manifest schemas", () => {
         ...manifest,
         cloudSync: {
           enabled: true,
-          provider: "r2",
+          provider: "d1",
           objectKey: "private/sources/source-1/source.txt",
           manifestObjectKey: "private/sources/source-1/manifest.json",
           uploadedAt: "2026-06-24T00:00:00.000Z",
