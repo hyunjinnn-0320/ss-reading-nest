@@ -94,7 +94,9 @@ jobs:
               raise RuntimeError("Cloudflare did not return a D1 database UUID")
 
           bucket_name = "ss-reading-nest-sources"
-          buckets = api("GET", "/r2/buckets") or []
+          bucket_query = urllib.parse.urlencode({"name_contains": bucket_name, "per_page": 1000})
+          bucket_result = api("GET", "/r2/buckets?" + bucket_query) or {}
+          buckets = bucket_result.get("buckets", [])
           bucket = next((item for item in buckets if item.get("name") == bucket_name), None)
           if bucket is None:
               api("POST", "/r2/buckets", {"name": bucket_name})
