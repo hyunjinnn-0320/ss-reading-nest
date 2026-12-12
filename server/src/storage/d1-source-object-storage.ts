@@ -22,7 +22,7 @@ type ObjectMetadata = {
 };
 
 // Base64 keeps binary source text portable across D1's SQLite bindings.
-// 48 KiB chunks remain comfortably below per-row/query limits.
+// 512 KiB chunks keep base64 rows comfortably below D1 value limits.
 const CHUNK_BYTES = 512 * 1024;
 
 export class D1SourceObjectStorage implements SourceObjectStorage {
@@ -44,6 +44,13 @@ export class D1SourceObjectStorage implements SourceObjectStorage {
     await this.database.prepare("DELETE FROM source_object_chunks WHERE object_key = ?").bind(input.key).run();
     await this.database.prepare("DELETE FROM source_objects WHERE object_key = ?").bind(input.key).run();
     try {
+      // Publish metadata last so readers never see a partially uploaded object.
+      for (let index = 0; index < chunks.length; index += 1) {
+        await this.database
+          .prepare("INSERT INTO source_object_chunks (object_key, chunk_index, data) VALUES (?, ?, ?)")
+          .bind(input.key, index, chunks[index])
+          .run();
+      }
       await this.database
         .prepare("INSERT INTO source_objects (object_key, content_type, size_bytes, chunk_count, custom_metadata) VALUES (?, ?, ?, ?, ?)")
         .bind(
@@ -54,12 +61,6 @@ export class D1SourceObjectStorage implements SourceObjectStorage {
           input.metadata ? JSON.stringify(input.metadata) : null
         )
         .run();
-      for (let index = 0; index < chunks.length; index += 1) {
-        await this.database
-          .prepare("INSERT INTO source_object_chunks (object_key, chunk_index, data) VALUES (?, ?, ?)")
-          .bind(input.key, index, chunks[index])
-          .run();
-      }
     } catch (error) {
       await this.database.prepare("DELETE FROM source_object_chunks WHERE object_key = ?").bind(input.key).run();
       await this.database.prepare("DELETE FROM source_objects WHERE object_key = ?").bind(input.key).run();
