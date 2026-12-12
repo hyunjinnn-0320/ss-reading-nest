@@ -13,7 +13,6 @@ jobs:
     env:
       CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      D1_DATABASE_ID: ${{ vars.D1_DATABASE_ID }}
       MCP_PATH_TOKEN: ${{ secrets.MCP_PATH_TOKEN }}
 
     steps:
@@ -22,7 +21,6 @@ jobs:
         run: |
           test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "Missing repository variable: CLOUDFLARE_ACCOUNT_ID"; exit 1; }
           test -n "$CLOUDFLARE_API_TOKEN" || { echo "Missing repository secret: CLOUDFLARE_API_TOKEN"; exit 1; }
-          test -n "$D1_DATABASE_ID" || { echo "Missing repository variable: D1_DATABASE_ID"; exit 1; }
           test -n "$MCP_PATH_TOKEN" || { echo "Missing repository secret: MCP_PATH_TOKEN"; exit 1; }
 
       - name: Check out repository
@@ -50,7 +48,67 @@ jobs:
       - name: Build
         run: pnpm build
 
+      - name: Ensure Cloudflare resources exist
+        id: resources
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import urllib.parse
+          import urllib.request
+
+          account_id = os.environ["CLOUDFLARE_ACCOUNT_ID"]
+          token = os.environ["CLOUDFLARE_API_TOKEN"]
+          base = f"https://api.cloudflare.com/client/v4/accounts/{account_id}"
+
+          def api(method, path, body=None):
+              data = None if body is None else json.dumps(body).encode()
+              request = urllib.request.Request(
+                  base + path,
+                  data=data,
+                  method=method,
+                  headers={
+                      "Authorization": f"Bearer {token}",
+                      "Content-Type": "application/json",
+                  },
+              )
+              with urllib.request.urlopen(request, timeout=30) as response:
+                  payload = json.load(response)
+              if not payload.get("success"):
+                  raise RuntimeError(json.dumps(payload.get("errors", payload), ensure_ascii=False))
+              return payload.get("result")
+
+          database_name = "ss-reading-nest-db"
+          query = urllib.parse.urlencode({"name": database_name, "per_page": 1000})
+          databases = api("GET", "/d1/database?" + query) or []
+          database = next((item for item in databases if item.get("name") == database_name), None)
+          if database is None:
+              database = api("POST", "/d1/database", {"name": database_name})
+              print(f"Created D1 database: {database_name}")
+          else:
+              print(f"Using existing D1 database: {database_name}")
+
+          database_id = database.get("uuid") or database.get("id")
+          if not database_id:
+              raise RuntimeError("Cloudflare did not return a D1 database UUID")
+
+          bucket_name = "ss-reading-nest-sources"
+          buckets = api("GET", "/r2/buckets") or []
+          bucket = next((item for item in buckets if item.get("name") == bucket_name), None)
+          if bucket is None:
+              api("POST", "/r2/buckets", {"name": bucket_name})
+              print(f"Created private R2 bucket: {bucket_name}")
+          else:
+              print(f"Using existing R2 bucket: {bucket_name}")
+
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              output.write(f"database_id={database_id}\n")
+          PY
+
       - name: Configure D1 database ID
+        env:
+          D1_DATABASE_ID: ${{ steps.resources.outputs.database_id }}
         shell: bash
         run: |
           python - <<'PY'
@@ -69,9 +127,9 @@ jobs:
       - name: Apply D1 migrations
         run: pnpm --filter @ss/server exec wrangler d1 migrations apply ss-reading-nest-db --remote
 
+      - name: Deploy Worker
+        run: pnpm deploy:cloudflare
+
       - name: Set Worker path token
         shell: bash
         run: printf '%s' "$MCP_PATH_TOKEN" | pnpm --filter @ss/server exec wrangler secret put MCP_PATH_TOKEN
-
-      - name: Deploy Worker
-        run: pnpm deploy:cloudflare
