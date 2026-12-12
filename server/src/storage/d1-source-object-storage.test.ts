@@ -12,13 +12,11 @@ class FakeD1 implements D1ObjectDatabase {
       bind(...next: unknown[]) { values = next; return this; },
       async first<T>() {
         if (sql.includes("FROM source_objects")) return (db.metadata.get(String(values[0])) ?? null) as T | null;
+        if (sql.includes("FROM source_object_chunks")) {
+          const value = db.chunks.get(String(values[0]))?.get(Number(values[1]));
+          return (value === undefined ? null : { data: value }) as T | null;
+        }
         return null;
-      },
-      async all<T>() {
-        const entries = [...(db.chunks.get(String(values[0])) ?? new Map()).entries()]
-          .sort(([a], [b]) => a - b)
-          .map(([chunk_index, data]) => ({ chunk_index, data })) as T[];
-        return { results: entries };
       },
       async run() {
         const key = String(values[0]);
