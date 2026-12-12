@@ -140,6 +140,11 @@ const cloudRestoreJobs = new Map<
   Promise<RestoredNovel>
 >();
 const cloudRestoredSources = new Map<string, NovelLocalCache>();
+
+export function resetCloudRestoreMemoryForTests() {
+  cloudRestoreJobs.clear();
+  cloudRestoredSources.clear();
+}
 const MAX_NOVEL_FILE_SIZE = 5 * 1024 * 1024;
 const MAX_EPUB_FILE_SIZE = 50 * 1024 * 1024;
 const LARGE_NOVEL_TEXTAREA_PREVIEW_BYTES = 2 * 1024 * 1024;
