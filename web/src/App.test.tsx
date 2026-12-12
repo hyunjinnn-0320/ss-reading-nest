@@ -20,6 +20,7 @@ describe("App", () => {
   });
 
   afterEach(() => {
+    Reflect.deleteProperty(navigator, "share");
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
