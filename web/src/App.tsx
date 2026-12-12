@@ -876,12 +876,21 @@ export function App() {
         // session directly instead of calling a host tool that cannot exist.
         session = createLocalSession(title.trim());
       } else {
-        const result = await callTool("start_reading_session", { title: title.trim(), type: "novel" });
-        if (!requestIsCurrent()) return;
-        session = ensureSessionDefaults(
-          result.structuredContent?.session as ReadingSession | undefined ??
-            createLocalSession(title.trim())
-        );
+        // The host may advertise an iframe/bridge before its MCP connection is
+        // actually ready. A failed or unavailable host call must not block
+        // importing a book in the standalone browser.
+        try {
+          const result = await callTool("start_reading_session", {
+            title: title.trim(),
+            type: "novel"
+          });
+          if (!requestIsCurrent()) return;
+          const hostSession = result.structuredContent?.session as ReadingSession | undefined;
+          session = ensureSessionDefaults(hostSession ?? createLocalSession(title.trim()));
+        } catch {
+          if (!requestIsCurrent()) return;
+          session = createLocalSession(title.trim());
+        }
       }
     }
     if (!session) throw new Error("Failed to create reading session");
