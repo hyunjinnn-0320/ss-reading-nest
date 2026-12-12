@@ -1282,6 +1282,19 @@ export function App() {
         : "请先读取我刚分享的这一页，挑最有意思的 1-3 个点自然地和我聊。",
       "不要复述正文、逐条转抄想法，也不要概括前面的内容。"
     ].join("\n");
+    if (!canCallTool()) {
+      const browserMessage = [
+        prompt,
+        "【当前页正文】",
+        currentText.trim(),
+        ...(savedThoughts ? ["【我在本页保存的想法】", savedThoughts] : [])
+      ].join("\n\n");
+      void shareViaSystemShareSheet(
+        `《${sessionBundle.session.title}》第 ${currentPosition.index} 页`,
+        browserMessage
+      ).then((status) => setToast(browserShareStatusMessage(status)));
+      return;
+    }
     setSyncRequestInFlight(true);
     try {
       const result = await callTool("send_current_context", {
@@ -1331,6 +1344,21 @@ export function App() {
       `我的问题：${question.trim()}`,
       "请只围绕这句划线和这个问题回答，不要概括整页，也不要分析没有选中的内容。"
     ].join("\n");
+    if (!canCallTool()) {
+      const browserMessage = [
+        prompt,
+        "【划线原文】",
+        selectedText.trim(),
+        "【我的问题】",
+        question.trim()
+      ].join("\n\n");
+      void saveQuoteThought(selectedText, `提问：${question.trim()}`);
+      void shareViaSystemShareSheet(
+        `《${sessionBundle.session.title}》第 ${currentPosition.index} 页划线`,
+        browserMessage
+      ).then((status) => setToast(browserShareStatusMessage(status)));
+      return;
+    }
     setSyncRequestInFlight(true);
     try {
       const result = await callTool("send_current_context", {
@@ -2439,6 +2467,41 @@ function buildCurrentPageRequest(input: {
   return input.hasSelectedText
     ? `我正在读《${input.title}》第 ${input.page} 页，请只回应我选中的句子。`
     : `我正在读《${input.title}》第 ${input.page} 页，请直接和我聊这一页。`;
+}
+
+type BrowserShareStatus = "shared" | "copied" | "cancelled" | "unavailable";
+
+async function shareViaSystemShareSheet(
+  title: string,
+  text: string
+): Promise<BrowserShareStatus> {
+  if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+    try {
+      await navigator.share({ title, text });
+      return "shared";
+    } catch (error) {
+      if (error instanceof Error && error.name === "AbortError") return "cancelled";
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(text);
+    return "copied";
+  } catch {
+    return "unavailable";
+  }
+}
+
+function browserShareStatusMessage(status: BrowserShareStatus) {
+  switch (status) {
+    case "shared":
+      return "已打开系统分享菜单，选择「询问 ChatGPT」即可共读。";
+    case "copied":
+      return "当前内容已复制。打开 ChatGPT 粘贴即可共读。";
+    case "cancelled":
+      return "已取消分享。";
+    case "unavailable":
+      return "系统分享暂不可用，请尝试手动复制正文。";
+  }
 }
 
 function buildShareFallbackPrompt(input: {
