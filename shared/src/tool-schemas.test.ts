@@ -174,7 +174,7 @@ describe("source manifest schemas", () => {
 
     expect(result.sourceManifest.cloudSync).toMatchObject({
       enabled: true,
-      provider: "r2",
+      provider: "d1",
       objectKey: "private/sources/source-1/source.txt"
     });
   });
