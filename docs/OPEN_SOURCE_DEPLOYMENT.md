@@ -28,7 +28,6 @@ corepack pnpm@10.15.1 build
 ```bash
 corepack pnpm@10.15.1 --filter @ss/server exec wrangler login
 corepack pnpm@10.15.1 --filter @ss/server exec wrangler d1 create ss-reading-nest-db
-corepack pnpm@10.15.1 --filter @ss/server exec wrangler r2 bucket create ss-reading-nest-sources
 ```
 
 把 D1 命令返回的 database ID 写入 `server/wrangler.jsonc`，替换：
@@ -37,7 +36,7 @@ corepack pnpm@10.15.1 --filter @ss/server exec wrangler r2 bucket create ss-read
 REPLACE_WITH_YOUR_D1_DATABASE_ID
 ```
 
-如果修改了数据库名或 bucket 名，也同步修改 Wrangler 配置。
+正文对象会分块存储在同一个 D1 数据库中，无需创建 R2 bucket。
 
 ## 4. 设置私密路径
 
@@ -126,8 +125,8 @@ https://<your-worker>.<your-subdomain>.workers.dev/mcp/<your-token>/ios-v4
 
 ## 11. 上线前安全清单
 
-- R2 bucket 为 private。
-- Git 中没有 `.env`、`.dev.vars`、D1/R2 导出或 Wrangler state。
+- D1 中的正文对象只通过带随机路径 token 的 Worker 路由访问。
+- Git 中没有 `.env`、`.dev.vars`、D1 导出或 Wrangler state。
 - `MCP_PATH_TOKEN` 只存在于 Cloudflare secret。
 - 示例文本为原创或公共领域。
 - 没有把真实书名、正文、批注、聊天或阅读记录放入测试和文档。
