@@ -59,7 +59,7 @@ export class CloudSourceService {
       paragraphCount: splitNovelText(normalizedText).length,
       cloudSync: {
         enabled: true,
-        provider: "r2",
+        provider: "d1",
         objectKey,
         manifestObjectKey,
         uploadedAt: this.deps.now().toISOString(),
