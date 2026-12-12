@@ -10,8 +10,7 @@ CREATE TABLE IF NOT EXISTS source_object_chunks (
   object_key TEXT NOT NULL,
   chunk_index INTEGER NOT NULL,
   data TEXT NOT NULL,
-  PRIMARY KEY (object_key, chunk_index),
-  FOREIGN KEY (object_key) REFERENCES source_objects(object_key) ON DELETE CASCADE
+  PRIMARY KEY (object_key, chunk_index)
 );
 
 CREATE INDEX IF NOT EXISTS idx_source_object_chunks_key
