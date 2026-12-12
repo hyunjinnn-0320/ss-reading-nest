@@ -12,7 +12,7 @@ import {
 const NOW = "2026-06-24T00:00:00.000Z";
 
 describe("CloudSourceService", () => {
-  it("uploads novel text to R2 objects and stores only metadata in D1 state", async () => {
+  it("uploads novel text to D1 object storage and stores metadata in D1 state", async () => {
     const { cloudSource, repository, storage, sessionId } = setup();
 
     const result = await cloudSource.uploadNovelSource({
