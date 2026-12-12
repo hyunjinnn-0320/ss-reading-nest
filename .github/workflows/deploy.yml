@@ -98,17 +98,6 @@ jobs:
           if not database_id:
               raise RuntimeError("Cloudflare did not return a D1 database UUID")
 
-          bucket_name = "ss-reading-nest-sources"
-          try:
-              api("POST", "/r2/buckets", {"name": bucket_name})
-              print(f"Created private R2 bucket: {bucket_name}")
-          except RuntimeError as error:
-              message = str(error).lower()
-              if "http 409" in message or "already exists" in message or "already in use" in message:
-                  print(f"Using existing R2 bucket: {bucket_name}")
-              else:
-                  raise
-
 
           with open(os.environ["GITHUB_OUTPUT"], "a") as output:
               output.write(f"database_id={database_id}\n")
