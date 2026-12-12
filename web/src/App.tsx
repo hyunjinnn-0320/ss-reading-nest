@@ -860,22 +860,29 @@ export function App() {
 
     let session = existingSession;
     const creatingNewSession = !session;
+    const startUnavailable = !canCallTool();
     if (!session) {
       setImportProgress((current) => ({
         ...current,
         stage: "creating_session",
         paragraphCount: novelChunks.length,
         screen,
-        message: "正在创建阅读小窝"
+        message: startUnavailable ? "正在创建本地阅读小窝" : "正在创建阅读小窝"
       }));
       await nextFrame();
       if (!requestIsCurrent()) return;
-      const result = await callTool("start_reading_session", { title: title.trim(), type: "novel" });
-      if (!requestIsCurrent()) return;
-      session = ensureSessionDefaults(
-        result.structuredContent?.session as ReadingSession | undefined ??
-          createLocalSession(title.trim())
-      );
+      if (startUnavailable) {
+        // A standalone browser has no ChatGPT host bridge. Create a local
+        // session directly instead of calling a host tool that cannot exist.
+        session = createLocalSession(title.trim());
+      } else {
+        const result = await callTool("start_reading_session", { title: title.trim(), type: "novel" });
+        if (!requestIsCurrent()) return;
+        session = ensureSessionDefaults(
+          result.structuredContent?.session as ReadingSession | undefined ??
+            createLocalSession(title.trim())
+        );
+      }
     }
     if (!session) throw new Error("Failed to create reading session");
     setImportProgress((current) => ({
@@ -905,7 +912,6 @@ export function App() {
     let cloudUploadError = "";
     let cloudDiagnostics: CloudUploadDiagnostics | undefined;
     let serverSideCloudUploadOnly = false;
-    const startUnavailable = !canCallTool();
     if (!startUnavailable) {
       const sessionId = session.id;
       setImportProgress((current) => ({
