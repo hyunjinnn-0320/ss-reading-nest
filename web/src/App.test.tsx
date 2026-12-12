@@ -2559,11 +2559,16 @@ describe("no-host (pure browser local reading)", () => {
     expect(await screen.findByText("已进入本地阅读模式；星星陪读与云端同步需在 ChatGPT 内使用。")).toBeInTheDocument();
   });
 
-  it("shows NO_HOST_MESSAGE when sharing the page and does not report a successful send", async () => {
+  it("opens the native share sheet with the current page when used outside ChatGPT", async () => {
+    const share = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "share", { configurable: true, value: share });
     await importLocal("分享这页的正文内容。");
     fireEvent.click(screen.getByRole("button", { name: "和星星共读" }));
-    expect(await screen.findByText(NO_HOST_MESSAGE)).toBeInTheDocument();
-    expect(screen.queryByText("这一页和你的想法已经发给星星。你可以继续往下读。")).not.toBeInTheDocument();
+    expect(await screen.findByText("已打开系统分享菜单，选择「询问 ChatGPT」即可共读。")).toBeInTheDocument();
+    expect(share).toHaveBeenCalledWith(expect.objectContaining({
+      title: "《本地测试书》第 1 页",
+      text: expect.stringContaining("分享这页的正文内容。")
+    }));
   });
 
   it("shows NO_HOST_MESSAGE when saving a thought on a selection", async () => {
@@ -2577,15 +2582,20 @@ describe("no-host (pure browser local reading)", () => {
     expect(screen.queryByText("想法已经留在这句旁边。")).not.toBeInTheDocument();
   });
 
-  it("shows NO_HOST_MESSAGE when asking about a selection and does not send", async () => {
+  it("shares a selected passage and question through the native share sheet outside ChatGPT", async () => {
+    const share = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "share", { configurable: true, value: share });
     await importLocal("一句可以划线提问的正文。");
     selectText("可以划线提问");
     fireEvent.mouseUp(document.querySelector("article.novel-paper")!);
     fireEvent.click(await screen.findByRole("button", { name: "直接提问" }));
     fireEvent.change(screen.getByLabelText("针对划线的问题"), { target: { value: "为什么这样写？" } });
     fireEvent.click(screen.getByRole("button", { name: "立即问星星" }));
-    expect(await screen.findByText(NO_HOST_MESSAGE)).toBeInTheDocument();
-    expect(screen.queryByText("只把这句和你的问题发给了星星。")).not.toBeInTheDocument();
+    expect(await screen.findByText("已打开系统分享菜单，选择「询问 ChatGPT」即可共读。")).toBeInTheDocument();
+    expect(share).toHaveBeenCalledWith(expect.objectContaining({
+      title: "《本地测试书》第 1 页划线",
+      text: expect.stringContaining("为什么这样写？")
+    }));
   });
 
 });
